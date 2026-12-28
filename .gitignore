@@ -1,0 +1,14 @@
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.pem
+*service-account*.json
+*credentials*.json
+google-services*.json
+.env
+.env.*
+Avai-Mentor-Edition.html
+.DS_Store
+Thumbs.db
