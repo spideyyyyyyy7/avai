@@ -1,0 +1,5 @@
+Contact: https://github.com/spideyyyyyyy7/avai/security/advisories/new
+Policy: https://github.com/spideyyyyyyy7/avai/blob/main/SECURITY.md
+Preferred-Languages: en, ta
+Canonical: https://avai.web.app/.well-known/security.txt
+Expires: 2027-12-29T00:00:00.000Z
