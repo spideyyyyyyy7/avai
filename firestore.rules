@@ -1,0 +1,52 @@
+rules_version = '2';
+// ===============================================================
+// Assumed model (Standard Firestore, browser SDK):
+// profiles/{uid}/records/{id}: type in attempt, paper, study, payload JSON
+// string (owner-private, max 220k chars), updatedAt server timestamp.
+// publishedQuestions/{id}: payload JSON string (admin-reviewed, max 20k),
+// updatedAt server timestamp. Authenticated users can read shared content.
+// publishedNews/latest: payload JSON string (max 60k), updatedAt timestamp.
+// Admin authority is a server-issued custom claim, never a writable field.
+// ===============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(userId) { return isAuthenticated() && request.auth.uid == userId; }
+    function uidUnchanged(userId) { return isOwner(userId); } // Ownership encoded by immutable path.
+    function uidNotModified(userId) { return isOwner(userId); }
+    function isAdmin() { return isAuthenticated() && request.auth.token.admin == true; }
+    function validId(id) { return id is string && id.size() > 0 && id.size() <= 160 && id.matches('^[A-Za-z0-9_-]+$'); }
+    function validPayload(data, maxLen) {
+      return data.payload is string && data.payload.size() > 1 && data.payload.size() <= maxLen &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+    function isValidRecord(data, id) {
+      return validId(id) && data.keys().hasAll(['type','payload','updatedAt']) &&
+        data.keys().hasOnly(['type','payload','updatedAt']) &&
+        data.type is string && data.type in ['attempt','paper','study'] &&
+        validPayload(data, 220000);
+    }
+    function isValidPublication(data, maxLen) {
+      return data.keys().hasAll(['payload','updatedAt']) &&
+        data.keys().hasOnly(['payload','updatedAt']) && validPayload(data,maxLen);
+    }
+    match /profiles/{userId}/records/{id} {
+      allow get, list: if isOwner(userId);
+      allow create: if uidUnchanged(userId) && isValidRecord(request.resource.data,id);
+      allow update: if uidNotModified(userId) && isValidRecord(request.resource.data,id) &&
+        request.resource.data.type == resource.data.type;
+      allow delete: if isOwner(userId);
+    }
+    match /publishedQuestions/{id} {
+      allow get, list: if isAuthenticated();
+      allow create, update: if isAdmin() && validId(id) && isValidPublication(request.resource.data,20000);
+      allow delete: if isAdmin();
+    }
+    match /publishedNews/{id} {
+      allow get: if isAuthenticated() && id == 'latest';
+      allow create, update: if isAdmin() && id == 'latest' && isValidPublication(request.resource.data,60000);
+      allow delete: if isAdmin() && id == 'latest';
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
