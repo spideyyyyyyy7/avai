@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -25,7 +28,7 @@ jobs:
           git add public/current-affairs.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh official current affairs"
-            git push
+            git push origin HEAD:main
           fi
       - name: Deploy to Firebase Hosting (requires configured repo variable and secret)
         if: vars.FIREBASE_PROJECT_ID != ''
