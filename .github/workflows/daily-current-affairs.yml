@@ -1,0 +1,36 @@
+name: Daily current affairs refresh
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: avai-current-affairs
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Refresh official PIB source list
+        run: python scripts/update-current-affairs.py
+      - name: Commit updated reading list
+        run: |
+          git config user.name "Avai Daily Update"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/current-affairs.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh official current affairs"
+            git push
+          fi
+      - name: Deploy to Firebase Hosting (requires configured repo variable and secret)
+        if: vars.FIREBASE_PROJECT_ID != ''
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID || 'avai-ai' }}
+          channelId: live
