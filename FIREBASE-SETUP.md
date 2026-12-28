@@ -73,4 +73,4 @@ With **Personal Google Drive (`appDataFolder`)**, **no learner data is stored in
 - **What stays local**: Name, preferences, syllabus tracker, timetable check-offs, running timers, Mains writing drafts, and imported original PYQ banks (`avai-original-pyq-v1`).
 - **User control**: Users can click **Sync now**, **Sign out**, **Delete my Drive backup**, or revoke access anytime in Google Account > Security > Third-party apps.
 - **Offline fallback**: Guest users who don't sign in can use **History > Export backup / Import backup** anytime.
-- **Note**: The legacy `firestore.rules` and `scripts/set-admin.mjs` files are no longer used for user storage and are not deployed by `firebase.json`.
+- **Note**: Legacy Firestore rules and admin scripts were removed because no user data is stored in Firebase.
