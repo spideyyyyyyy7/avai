@@ -3,37 +3,46 @@ on:
   schedule:
     - cron: "30 0 * * *"
   workflow_dispatch:
-permissions:
-  contents: write
+permissions: {}
 concurrency:
   group: avai-current-affairs
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - name: Clone repository (SHA-256 safe)
+      - name: Clone repository (SHA-256 safe, no token persisted in .git/config)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git clone --depth=1 --branch main "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
-      - uses: actions/setup-python@v5
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" \
+            clone --depth=1 --branch main "https://github.com/${GITHUB_REPOSITORY}.git" .
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Refresh official PIB source list
         run: python scripts/update-current-affairs.py
       - name: Commit updated reading list
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "Avai Daily Update"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/current-affairs.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh official current affairs"
-            git push origin HEAD:main
+            AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" \
+              push origin HEAD:main
           fi
-      - name: Deploy to Firebase Hosting (requires configured repo variable and secret)
+      - name: Deploy to Firebase Hosting
         if: vars.FIREBASE_PROJECT_ID != ''
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID || 'avai-ai' }}
